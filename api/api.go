@@ -2,12 +2,15 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"log/slog"
 	"main/user"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/google/uuid"
 )
 
 func NewHandler(db map[user.ID]user.User) http.Handler {
@@ -66,13 +69,51 @@ func handleGetAllUsers(db map[user.ID]user.User) http.HandlerFunc {
 
 func handleGetUser(db map[user.ID]user.User) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		idStr := chi.URLParam(r, "id")
+		parsed, err := uuid.Parse(idStr)
+		if err != nil {
+			sendJSON(w, Response{Error: "invalid uuid"}, http.StatusBadRequest)
+			return
+		}
 
+		id := user.ID(parsed)
+
+		user, ok := db[id]
+		if !ok {
+			sendJSON(w, Response{Error: "user not found"}, http.StatusNotFound)
+			return
+		}
+		sendJSON(w, Response{Data: user}, http.StatusOK)
 	}
 }
 
 func handleCreateNewUser(db map[user.ID]user.User) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 1000)
+		data, err := io.ReadAll(r.Body)
+		if err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				sendJSON(w, Response{Error: "body too large"}, http.StatusRequestEntityTooLarge)
+			}
+			slog.Error("failed to read user json", "error", err)
+			sendJSON(w, Response{Error: "something went wrong"}, http.StatusInternalServerError)
+		}
+		var u user.User
+		if err := json.Unmarshal(data, &u); err != nil {
+			sendJSON(w, Response{Error: "invalid body"}, http.StatusUnprocessableEntity)
+		}
 
+		newID := user.ID(uuid.New())
+
+		db[newID] = u
+
+		sendJSON(w, Response{
+			Data: map[string]any{
+				"id":   uuid.UUID(newID).String(),
+				"user": u,
+			},
+		}, http.StatusCreated)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"main/user"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -95,6 +96,7 @@ func handleCreateNewUser(db map[user.ID]user.User) http.HandlerFunc {
 			var maxErr *http.MaxBytesError
 			if errors.As(err, &maxErr) {
 				sendJSON(w, Response{Error: "body too large"}, http.StatusRequestEntityTooLarge)
+				return
 			}
 			slog.Error("failed to read user json", "error", err)
 			sendJSON(w, Response{Error: "something went wrong"}, http.StatusInternalServerError)
@@ -102,6 +104,12 @@ func handleCreateNewUser(db map[user.ID]user.User) http.HandlerFunc {
 		var u user.User
 		if err := json.Unmarshal(data, &u); err != nil {
 			sendJSON(w, Response{Error: "invalid body"}, http.StatusUnprocessableEntity)
+			return
+		}
+
+		if err := validateCreateUser(u); err != nil {
+			sendJSON(w, Response{Error: err.Error()}, http.StatusBadRequest)
+			return
 		}
 
 		newID := user.ID(uuid.New())
@@ -125,6 +133,42 @@ func handleUpdateUser(db map[user.ID]user.User) http.HandlerFunc {
 
 func handleDeleteUser(db map[user.ID]user.User) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		idStr := chi.URLParam(r, "id")
+		parsed, err := uuid.Parse(idStr)
+		if err != nil {
+			sendJSON(w, Response{Error: "invalid uuid"}, http.StatusBadRequest)
+			return
+		}
 
+		id := user.ID(parsed)
+
+		if ok := deleteUser(db, id); !ok {
+			sendJSON(w, Response{Error: "user not found"}, http.StatusNotFound)
+			return
+		}
+
+		w.WriteHeader(http.StatusOK)
 	}
+}
+
+func deleteUser(db map[user.ID]user.User, id user.ID) bool {
+	if _, ok := db[id]; !ok {
+		return false
+	}
+	delete(db, id)
+	return true
+}
+
+func validateCreateUser(u user.User) error {
+	if strings.TrimSpace(u.FirstName) == "" {
+		return errors.New("first_name is required")
+	}
+	if strings.TrimSpace(u.LastName) == "" {
+		return errors.New("last_name is required")
+	}
+
+	if strings.TrimSpace(u.Biography) == "" {
+		return errors.New("biography is required")
+	}
+	return nil
 }

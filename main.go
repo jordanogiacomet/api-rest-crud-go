@@ -3,9 +3,14 @@ package main
 import (
 	"log/slog"
 	"main/api"
+	"main/user"
 	"net/http"
 	"time"
 )
+
+type application struct {
+	data map[user.ID]user.User
+}
 
 func main() {
 	if err := run(); err != nil {

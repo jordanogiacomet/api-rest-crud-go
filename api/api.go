@@ -92,6 +92,7 @@ func handleCreateNewUser(db map[user.ID]user.User) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 1000)
 		data, err := io.ReadAll(r.Body)
+		defer r.Body.Close()
 		if err != nil {
 			var maxErr *http.MaxBytesError
 			if errors.As(err, &maxErr) {
@@ -100,6 +101,7 @@ func handleCreateNewUser(db map[user.ID]user.User) http.HandlerFunc {
 			}
 			slog.Error("failed to read user json", "error", err)
 			sendJSON(w, Response{Error: "something went wrong"}, http.StatusInternalServerError)
+			return
 		}
 		var u user.User
 		if err := json.Unmarshal(data, &u); err != nil {
@@ -107,7 +109,7 @@ func handleCreateNewUser(db map[user.ID]user.User) http.HandlerFunc {
 			return
 		}
 
-		if err := validateCreateUser(u); err != nil {
+		if err := validateUser(u); err != nil {
 			sendJSON(w, Response{Error: err.Error()}, http.StatusBadRequest)
 			return
 		}
@@ -127,7 +129,46 @@ func handleCreateNewUser(db map[user.ID]user.User) http.HandlerFunc {
 
 func handleUpdateUser(db map[user.ID]user.User) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 1000)
+		data, err := io.ReadAll(r.Body)
+		defer r.Body.Close()
+		if err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				sendJSON(w, Response{Error: "body too large"}, http.StatusRequestEntityTooLarge)
+				return
+			}
+			slog.Error("failed to read user json", "error", err)
+			sendJSON(w, Response{Error: "something went wrong"}, http.StatusInternalServerError)
+			return
+		}
 
+		idStr := chi.URLParam(r, "id")
+		parsed, err := uuid.Parse(idStr)
+		if err != nil {
+			sendJSON(w, Response{Error: "invalid uuid"}, http.StatusBadRequest)
+			return
+		}
+
+		id := user.ID(parsed)
+		if ok := exists(db, id); !ok {
+			sendJSON(w, Response{Error: "user not found"}, http.StatusNotFound)
+			return
+		}
+
+		u := db[id]
+
+		if err := json.Unmarshal(data, &u); err != nil {
+			sendJSON(w, Response{Error: "invalid body"}, http.StatusUnprocessableEntity)
+			return
+		}
+
+		if err := validateUser(u); err != nil {
+			sendJSON(w, Response{Error: err.Error()}, http.StatusBadRequest)
+			return
+		}
+		db[id] = u
+		sendJSON(w, Response{Data: u}, http.StatusOK)
 	}
 }
 
@@ -147,7 +188,7 @@ func handleDeleteUser(db map[user.ID]user.User) http.HandlerFunc {
 			return
 		}
 
-		w.WriteHeader(http.StatusOK)
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
@@ -159,7 +200,14 @@ func deleteUser(db map[user.ID]user.User, id user.ID) bool {
 	return true
 }
 
-func validateCreateUser(u user.User) error {
+func exists(db map[user.ID]user.User, id user.ID) bool {
+	if _, ok := db[id]; !ok {
+		return false
+	}
+	return true
+}
+
+func validateUser(u user.User) error {
 	if strings.TrimSpace(u.FirstName) == "" {
 		return errors.New("first_name is required")
 	}

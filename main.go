@@ -5,14 +5,14 @@ import (
 	"main/api"
 	"main/user"
 	"net/http"
+	"os"
 	"time"
 )
 
-type application struct {
-	data map[user.ID]user.User
-}
-
 func main() {
+	l := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(l)
+	slog.Info("service starting", "version", "1.0.0")
 	if err := run(); err != nil {
 		slog.Error("failed to execute code", "error", err)
 		return
@@ -21,7 +21,8 @@ func main() {
 }
 
 func run() error {
-	handler := api.NewHandler()
+	db := make(map[user.ID]user.User)
+	handler := api.NewHandler(db)
 
 	s := http.Server{
 		ReadTimeout:  10 * time.Second,

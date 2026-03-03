@@ -3,13 +3,14 @@ package api
 import (
 	"encoding/json"
 	"log/slog"
+	"main/user"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-func NewHandler() http.Handler {
+func NewHandler(db map[user.ID]user.User) http.Handler {
 	r := chi.NewMux()
 
 	r.Use(middleware.Recoverer)
@@ -18,23 +19,16 @@ func NewHandler() http.Handler {
 
 	r.Route("/api", func(r chi.Router) {
 		r.Route("/users", func(r chi.Router) {
-			r.Get("/", handleGetAllUsers())
-			r.Post("/", handleCreateNewUser())
+			r.Get("/", handleGetAllUsers(db))
+			r.Post("/", handleCreateNewUser(db))
 
 			r.Route("/{id}", func(r chi.Router) {
-				r.Get("/", handleGetUser())
-				r.Put("/", handleUpdateUser())
-				r.Delete("/", handleDeleteUser())
+				r.Get("/", handleGetUser(db))
+				r.Put("/", handleUpdateUser(db))
+				r.Delete("/", handleDeleteUser(db))
 			})
 		})
 	})
-
-	r.Get("/api/users", handleGetAllUsers())
-	r.Get("/api/users/{id}", handleGetUser())
-	r.Post("/api/users", handleCreateNewUser())
-	r.Put("/api/users/{id}", handleUpdateUser())
-	r.Delete("/api/users/{id}", handleDeleteUser())
-
 	return r
 }
 
@@ -58,31 +52,37 @@ func sendJSON(w http.ResponseWriter, resp Response, status int) {
 	}
 }
 
-func handleGetAllUsers() http.HandlerFunc {
+func handleGetAllUsers(db map[user.ID]user.User) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		users := make([]user.User, 0, len(db))
+
+		for _, u := range db {
+			users = append(users, u)
+		}
+
+		sendJSON(w, Response{Data: users}, http.StatusOK)
+	}
+}
+
+func handleGetUser(db map[user.ID]user.User) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
 	}
 }
 
-func handleGetUser() http.HandlerFunc {
+func handleCreateNewUser(db map[user.ID]user.User) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
 	}
 }
 
-func handleCreateNewUser() http.HandlerFunc {
+func handleUpdateUser(db map[user.ID]user.User) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
 	}
 }
 
-func handleUpdateUser() http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-
-	}
-}
-
-func handleDeleteUser() http.HandlerFunc {
+func handleDeleteUser(db map[user.ID]user.User) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
 	}

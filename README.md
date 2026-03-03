@@ -1,6 +1,6 @@
 # API REST CRUD em Go
 
-Projeto de estudo com uma API REST simples para CRUD de usuarios, feita em Go com roteamento via `chi`.
+Projeto com uma API REST simples para CRUD de usuários, feita em Go com roteamento via `chi`.
 
 ## Stack
 
@@ -11,11 +11,11 @@ Projeto de estudo com uma API REST simples para CRUD de usuarios, feita em Go co
 
 ## Funcionalidades
 
-- Criar usuario
-- Listar usuarios
-- Buscar usuario por ID
-- Atualizar usuario
-- Remover usuario
+- Criar usuário
+- Listar usuários
+- Buscar usuário por ID
+- Atualizar usuário
+- Remover usuário
 
 ## Estrutura do projeto
 
@@ -45,9 +45,9 @@ A API sobe em: `http://localhost:8082`
 
 ## Endpoints
 
-Base path: `http://localhost:8082/api/users`
+Caminho base: `http://localhost:8082/api/users`
 
-### 1) Criar usuario
+### 1) Criar usuário
 
 `POST /api/users/`
 
@@ -76,7 +76,7 @@ Resposta (`201 Created`):
 }
 ```
 
-### 2) Listar usuarios
+### 2) Listar usuários
 
 `GET /api/users/`
 
@@ -98,7 +98,7 @@ Resposta (`200 OK`):
 }
 ```
 
-### 3) Buscar usuario por ID
+### 3) Buscar usuário por ID
 
 `GET /api/users/{id}/`
 
@@ -118,7 +118,7 @@ Resposta (`200 OK`):
 }
 ```
 
-### 4) Atualizar usuario
+### 4) Atualizar usuário
 
 `PUT /api/users/{id}/`
 
@@ -144,7 +144,7 @@ Resposta (`200 OK`):
 }
 ```
 
-### 5) Remover usuario
+### 5) Remover usuário
 
 `DELETE /api/users/{id}/`
 
@@ -154,24 +154,24 @@ curl -i -X DELETE http://localhost:8082/api/users/<id>/
 
 Resposta: `204 No Content` (sem body)
 
-## Padrao de resposta
+## Padrão de resposta
 
 - Sucesso: `{"data": ...}`
 - Erro: `{"error": "mensagem"}`
 
-## Validacoes e comportamento
+## Validações e comportamento
 
-- Campos obrigatorios:
+- Campos obrigatórios:
   - `FirstName`
   - `LastName`
   - `Biography`
-- ID deve ser um UUID valido.
-- Body maximo: `1000` bytes.
-- Dados ficam em memoria (`map`), entao sao perdidos ao reiniciar a aplicacao.
+- ID deve ser um UUID válido.
+- Body máximo: `1000` bytes.
+- Dados ficam em memória (`map`), então são perdidos ao reiniciar a aplicação.
 
-## Possiveis melhorias
+## Possíveis melhorias
 
-- Persistencia em banco de dados
+- Persistência em banco de dados
 - Testes automatizados
 - Versionamento de API
 - Dockerfile e docker-compose
